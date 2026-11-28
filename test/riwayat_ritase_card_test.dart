@@ -10,7 +10,6 @@ import 'package:sbps_mobile/features/armada/armada_repository.dart';
 import 'package:sbps_mobile/features/armada/models/armada.dart';
 import 'package:sbps_mobile/features/armada/riwayat_ritase_screen.dart';
 import 'package:sbps_mobile/features/version/version_gate.dart';
-import 'package:sbps_mobile/shared/theme/app_spacing.dart';
 import 'package:sbps_mobile/shared/theme/app_theme.dart';
 import 'package:sbps_mobile/shared/theme/breakpoints.dart';
 
@@ -163,6 +162,34 @@ void main() {
       expect(find.text('Selesaikan Ritase'), findsNothing);
     },
   );
+
+  testWidgets('kartu ritase produksi menampilkan badge Dari produksi', (
+    tester,
+  ) async {
+    final ritase = RitaseItem(
+      id: 'ritase-produksi',
+      tanggal: '2026-11-20',
+      sumberMuatan: 'produksi',
+    );
+
+    await tester.pumpWidget(_card(ritase, onTap: () {}));
+
+    expect(find.text('Dari produksi'), findsOneWidget);
+    expect(find.text('Manual'), findsNothing);
+  });
+
+  testWidgets('kartu ritase manual menampilkan badge Manual', (tester) async {
+    final ritase = RitaseItem(
+      id: 'ritase-manual',
+      tanggal: '2026-11-20',
+      sumberMuatan: 'manual',
+    );
+
+    await tester.pumpWidget(_card(ritase, onTap: () {}));
+
+    expect(find.text('Manual'), findsOneWidget);
+    expect(find.text('Dari produksi'), findsNothing);
+  });
 
   testWidgets('kartu ritase dengan nilai panjang tidak overflow di 390x844', (
     tester,

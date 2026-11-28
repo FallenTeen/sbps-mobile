@@ -5,7 +5,6 @@ import 'package:intl/date_symbol_data_local.dart';
 
 import 'armada_providers.dart';
 import 'models/armada.dart';
-import '../../shared/theme/app_spacing.dart';
 import '../../shared/theme/app_theme.dart';
 import '../../shared/theme/breakpoints.dart';
 import '../../shared/utils/feedback_copy.dart';
@@ -330,6 +329,7 @@ class RitaseListCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
+    final dariProduksi = ritase.sumberMuatan == 'produksi';
     final badges = ritaseStatusBadges(
       statusLabel: ritase.status == null
           ? 'Ritase'
@@ -354,7 +354,21 @@ class RitaseListCard extends StatelessWidget {
                   style: const TextStyle(fontWeight: FontWeight.w600),
                 ),
                 const SizedBox(height: 8),
-                Wrap(spacing: 6, runSpacing: 4, children: badges),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 4,
+                  children: [
+                    ...badges,
+                    StatusPill(
+                      label: dariProduksi ? 'Dari produksi' : 'Manual',
+                      color: dariProduksi ? colors.primary : colors.textMuted,
+                      icon: dariProduksi
+                          ? Icons.factory_outlined
+                          : Icons.edit_note_outlined,
+                      borderRadius: 999,
+                    ),
+                  ],
+                ),
                 const SizedBox(height: 6),
                 Text(
                   '${fmtRitase(ritase.jumlahRit)}'

@@ -42,7 +42,7 @@ class _RecordingApiClient extends ApiClient {
       'data': [
         for (var i = 0; i < (page == 1 ? 2 : 1); i++)
           {
-            'id': 's${page}-$i',
+            'id': 's$page-$i',
             'armada_id': 'a$i',
             'tanggal_ajuan': '2026-09-16 08:00:00',
             'status': 'disetujui',
@@ -62,11 +62,9 @@ class _RecordingApiClient extends ApiClient {
 class _StaticServisRepository extends ServisRepository {
   _StaticServisRepository._(
     this.items, {
-    required ApiClient api,
-    required OutboxRepository outbox,
+    required super.api,
+    required super.outbox,
   }) : super(
-          api: api,
-          outbox: outbox,
           sync: OutboxSyncService(
             outbox,
             api,

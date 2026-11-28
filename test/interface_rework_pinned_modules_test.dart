@@ -135,7 +135,7 @@ void main() {
         find.byType(ReorderableListView),
       );
       await tester.runAsync(() async {
-        list.onReorder!(1, 0);
+        list.onReorder(1, 0);
       });
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));

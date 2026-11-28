@@ -11,6 +11,7 @@ import '../../core/armada_jenis.dart';
 import '../../core/draft/draft_repository.dart';
 import '../../core/formatters.dart';
 import '../../core/json_num.dart';
+import '../../core/outbox/outbox_repository.dart';
 import '../../core/outbox/pending_action.dart';
 import '../../shared/theme/app_theme.dart';
 import '../../shared/utils/feedback_copy.dart';
@@ -28,6 +29,7 @@ import '../../shared/widgets/submit_spinner.dart';
 import '../presensi/presensi_providers.dart';
 import 'armada_providers.dart';
 import 'models/armada.dart';
+import 'models/pengiriman_siap_muat.dart';
 import 'ritase_draft_store.dart';
 import 'ritase_model.dart';
 
@@ -42,8 +44,15 @@ import 'ritase_model.dart';
 /// Submit berjalan per record (sequential) sehingga partial failure terlihat
 /// per record. Queued ≠ server success (badge "Menunggu sinkron" terpisah
 /// dari "Dikirim").
+typedef RitaseDraftSaver = Future<void> Function(List<RitaseRecord> records);
+
 class RitaseInputScreen extends ConsumerStatefulWidget {
-  const RitaseInputScreen({super.key});
+  const RitaseInputScreen({
+    super.key,
+    this.saveRecords = RitaseDraftStore.saveRecords,
+  });
+
+  final RitaseDraftSaver saveRecords;
 
   @override
   ConsumerState<RitaseInputScreen> createState() => _RitaseInputScreenState();
@@ -126,7 +135,7 @@ class _RitaseInputScreenState extends ConsumerState<RitaseInputScreen> {
 
   Future<void> _saveRecords() async {
     try {
-      await RitaseDraftStore.saveRecords(_records);
+      await widget.saveRecords(_records);
     } catch (_) {
       // Penyimpanan best-effort; jangan gagalkan UX.
     }
@@ -255,6 +264,23 @@ class _RitaseInputScreenState extends ConsumerState<RitaseInputScreen> {
   // Submit per record (sequential - partial failure terlihat per record)
   // -------------------------------------------------------------------------
 
+  Future<OutboxSendResult> _submitRecord(RitaseRecord record) =>
+      ref.read(armadaRepositoryProvider).submitRitase(
+            armadaId: record.armadaId,
+            jumlahRit: record.jumlah,
+            satuanVolume: record.satuanVolume,
+            titikId: record.titikId,
+            proyekId: record.proyekId,
+            catatan: record.catatan,
+            muatanJenis: record.muatanJenis,
+            muatanJumlah: record.muatanJumlah,
+            muatanSatuan: record.muatanSatuan,
+            sumberMuatan: record.sumberMuatan,
+            pengirimanId: record.pengirimanId,
+            clientUuid: record.clientUuid,
+            idempotencyKey: record.idempotencyKey,
+          );
+
   Future<void> _submitRecords(List<RitaseRecord> targets) async {
     var delivered = 0;
     var queued = 0;
@@ -264,20 +290,7 @@ class _RitaseInputScreenState extends ConsumerState<RitaseInputScreen> {
     for (final record in targets) {
       setState(() => _syncingIds.add(record.id));
       try {
-        final result = await ref
-            .read(armadaRepositoryProvider)
-            .submitRitase(
-              armadaId: record.armadaId,
-              jumlahRit: record.jumlah,
-              satuanVolume: record.satuanVolume,
-              titikId: record.titikId,
-              proyekId: record.proyekId,
-              catatan: record.catatan,
-              muatanJenis: record.muatanJenis,
-              muatanJumlah: record.muatanJumlah,
-              clientUuid: record.clientUuid,
-              idempotencyKey: record.idempotencyKey,
-            );
+        final result = await _submitRecord(record);
         final idx = _records.indexWhere((r) => r.id == record.id);
         if (idx >= 0) {
           if (result.delivered) {
@@ -369,20 +382,7 @@ class _RitaseInputScreenState extends ConsumerState<RitaseInputScreen> {
       for (final record in toSend) {
         setState(() => _syncingIds.add(record.id));
         try {
-          final result = await ref
-              .read(armadaRepositoryProvider)
-              .submitRitase(
-                armadaId: record.armadaId,
-                jumlahRit: record.jumlah,
-                satuanVolume: record.satuanVolume,
-                titikId: record.titikId,
-                proyekId: record.proyekId,
-                catatan: record.catatan,
-                muatanJenis: record.muatanJenis,
-                muatanJumlah: record.muatanJumlah,
-                clientUuid: record.clientUuid,
-                idempotencyKey: record.idempotencyKey,
-              );
+          final result = await _submitRecord(record);
           final idx = _records.indexWhere((r) => r.id == record.id);
           if (idx >= 0) {
             if (result.delivered) {
@@ -639,6 +639,7 @@ class _RitaseInputScreenState extends ConsumerState<RitaseInputScreen> {
                       );
                     }
                     return _RecordFormSheet(
+                      key: ValueKey('ritase-record-${record.id}'),
                       armadaList: armadaList,
                       existing: record,
                       nextIndex: _nextIndex,
@@ -1094,6 +1095,7 @@ String _labelJenis(String? jenis) => labelJenisArmada(jenis, fallback: 'Unit');
 
 class _RecordFormSheet extends ConsumerStatefulWidget {
   const _RecordFormSheet({
+    super.key,
     required this.armadaList,
     required this.nextIndex,
     this.existing,
@@ -1135,6 +1137,12 @@ class _RecordFormSheetState extends ConsumerState<_RecordFormSheet> {
   bool _isSingleUnit = false;
   bool _muatanExpanded = false;
 
+  /// Sumber muatan: `manual` (default, alur lama) atau `produksi`
+  /// (pilih pengiriman siap muat). Disimpan ke [RitaseRecord] saat simpan.
+  String _sumberMuatan = 'manual';
+  PengirimanSiapMuat? _pengiriman;
+  String? _pengirimanId;
+
   @override
   void initState() {
     super.initState();
@@ -1151,6 +1159,15 @@ class _RecordFormSheetState extends ConsumerState<_RecordFormSheet> {
         _muatanJumlahCtrl.text = existing.muatanJumlah.toString();
       }
       _muatanSatuan = existing.muatanSatuan ?? 'ton';
+      _sumberMuatan = existing.sumberMuatan == 'produksi'
+          ? 'produksi'
+          : 'manual';
+      _pengirimanId = existing.pengirimanId;
+      if (_pengirimanId != null && _pengirimanId!.isNotEmpty) {
+        _pengiriman = (ref.read(pengirimanSiapMuatProvider).value ?? const [])
+            .where((item) => item.id == _pengirimanId)
+            .firstOrNull;
+      }
       if (existing.muatanJenis != null || existing.muatanJumlah != null) {
         _muatanExpanded = true;
       }
@@ -1164,6 +1181,67 @@ class _RecordFormSheetState extends ConsumerState<_RecordFormSheet> {
       if (a.id == id) return a;
     }
     return null;
+  }
+
+  /// Terapkan pengiriman produksi terpilih ke field muatan (tetap editable).
+  void _applyPengiriman(PengirimanSiapMuat item) {
+    setState(() {
+      _pengiriman = item;
+      _pengirimanId = item.id;
+      final hasil = item.hasilOutput;
+      if (hasil != null) {
+        _muatanJumlahCtrl.text = _angkaController(hasil);
+      } else {
+        _muatanJumlahCtrl.clear();
+      }
+      _muatanSatuan = item.satuanTampilan;
+      _muatanExpanded = true;
+    });
+  }
+
+  /// Angka controller tanpa desimal palsu (`8.0` → `8`).
+  String _angkaController(double n) =>
+      n % 1 == 0 ? n.toInt().toString() : n.toString();
+
+  /// Satuan kanonik untuk perbandingan kapasitas armada vs muatan.
+  String? _canonicalMuatanUnit(String? raw) =>
+      switch (raw?.trim().toLowerCase()) {
+        'm3' || 'm³' => 'm3',
+        'ton' || 'tonase' => 'ton',
+        'kg' => 'kg',
+        'rit' || 'ritase' => 'rit',
+        _ => null,
+      };
+
+  /// Satuan tampilan untuk teks peringatan; wire tetap `m3`.
+  String _unitTampilan(String canonical) => switch (canonical) {
+        'm3' => 'm³',
+        'ton' => 'ton',
+        'kg' => 'kg',
+        'rit' => 'rit',
+        _ => canonical,
+      };
+
+  /// Peringatan informasional bila muatan melebihi kapasitas armada.
+  ///
+  /// Hanya muncul saat satuan kanonik cocok dan `kapasitasNilai` numerik.
+  /// Tidak pernah memblokir Simpan.
+  String? get _capacityWarning {
+    final armada = _armada;
+    final kapasitas = armada?.kapasitasNilai;
+    final kapasitasSatuan = _canonicalMuatanUnit(armada?.kapasitasSatuan);
+    if (kapasitas == null || kapasitasSatuan == null) return null;
+
+    final jumlah = double.tryParse(_muatanJumlahCtrl.text.trim());
+    if (jumlah == null) return null;
+
+    final muatanSatuan = _canonicalMuatanUnit(_muatanSatuan);
+    if (muatanSatuan == null || muatanSatuan != kapasitasSatuan) return null;
+    if (jumlah <= kapasitas) return null;
+
+    final tampilan = _unitTampilan(kapasitasSatuan);
+    return 'Muatan ${fmtNum(jumlah)} $tampilan melebihi kapasitas '
+        '(maks ${fmtNum(kapasitas)} $tampilan).';
   }
 
   @override
@@ -1190,6 +1268,13 @@ class _RecordFormSheetState extends ConsumerState<_RecordFormSheet> {
       );
       return;
     }
+    if (_sumberMuatan == 'produksi' &&
+        (_pengirimanId == null || _pengirimanId!.trim().isEmpty)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Pilih pengiriman siap muat dulu')),
+      );
+      return;
+    }
 
     HapticFeedback.lightImpact();
     final existing = widget.existing;
@@ -1212,6 +1297,12 @@ class _RecordFormSheetState extends ConsumerState<_RecordFormSheet> {
           : _muatanJenisCtrl.text.trim(),
       muatanJumlah: double.tryParse(_muatanJumlahCtrl.text.trim()),
       muatanSatuan: _muatanSatuan,
+      sumberMuatan: _sumberMuatan,
+      pengirimanId: _sumberMuatan == 'produksi' &&
+              _pengirimanId != null &&
+              _pengirimanId!.trim().isNotEmpty
+          ? _pengirimanId!.trim()
+          : null,
       createdAt: existing?.createdAt ?? now,
       // Edit = mulai fresh dari draft (idempotency dichecksum ulang).
       status: RitaseRecordStatus.draft,
@@ -1227,9 +1318,76 @@ class _RecordFormSheetState extends ConsumerState<_RecordFormSheet> {
     }
   }
 
+  Widget _buildPengirimanPicker(
+    BuildContext context,
+    AsyncValue<List<PengirimanSiapMuat>> async,
+  ) {
+    return async.when(
+      loading: () => const Padding(
+        padding: EdgeInsets.symmetric(vertical: 12),
+        child: Center(
+          child: SizedBox(
+            width: 20,
+            height: 20,
+            child: CircularProgressIndicator(strokeWidth: 2),
+          ),
+        ),
+      ),
+      error: (_, _) => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Gagal memuat pengiriman siap muat.',
+            style: TextStyle(fontSize: 12, color: context.colors.error),
+          ),
+          TextButton(
+            onPressed: () => ref.invalidate(pengirimanSiapMuatProvider),
+            child: const Text('Coba lagi'),
+          ),
+        ],
+      ),
+      data: (items) {
+        if (items.isEmpty) {
+          return Text(
+            'Belum ada pengiriman siap muat.',
+            style: TextStyle(fontSize: 12, color: context.colors.textSecondary),
+          );
+        }
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              'Pilih pengiriman siap muat',
+              style: TextStyle(
+                fontSize: 12,
+                color: context.colors.textSecondary,
+              ),
+            ),
+            const SizedBox(height: 8),
+            for (final item in items)
+              _PengirimanOption(
+                item: item,
+                selected: item.id == _pengirimanId,
+                onTap: () => _applyPengiriman(item),
+              ),
+          ],
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final existing = widget.existing;
+    final warning = _capacityWarning;
+    final pengirimanAsync = ref.watch(pengirimanSiapMuatProvider);
+    final selectedPengiriman =
+        _pengiriman ??
+        (_pengirimanId == null
+            ? null
+            : pengirimanAsync.value
+                ?.where((item) => item.id == _pengirimanId)
+                .firstOrNull);
     return Padding(
       padding: EdgeInsets.only(
         left: 16,
@@ -1267,6 +1425,47 @@ class _RecordFormSheetState extends ConsumerState<_RecordFormSheet> {
               ],
             ),
             const Divider(height: 1),
+            const SizedBox(height: 16),
+
+            Text(
+              'Sumber Muatan',
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+                color: context.colors.textPrimary,
+              ),
+            ),
+            const SizedBox(height: 8),
+            SegmentedButton<String>(
+              segments: const [
+                ButtonSegment<String>(
+                  value: 'produksi',
+                  label: Text('Produksi'),
+                ),
+                ButtonSegment<String>(value: 'manual', label: Text('Manual')),
+              ],
+              selected: {_sumberMuatan},
+              showSelectedIcon: false,
+              onSelectionChanged: (selection) {
+                if (selection.isEmpty) return;
+                final value = selection.first;
+                setState(() {
+                  _sumberMuatan = value;
+                  if (value == 'manual') {
+                    _pengiriman = null;
+                    _pengirimanId = null;
+                  }
+                });
+              },
+            ),
+            if (_sumberMuatan == 'produksi') ...[
+              const SizedBox(height: 12),
+              if (selectedPengiriman != null) ...[
+                _PengirimanTerpilihCard(item: selectedPengiriman),
+                const SizedBox(height: 12),
+              ],
+              _buildPengirimanPicker(context, pengirimanAsync),
+            ],
             const SizedBox(height: 16),
 
             DropdownButtonFormField<ArmadaSaya>(
@@ -1387,6 +1586,7 @@ class _RecordFormSheetState extends ConsumerState<_RecordFormSheet> {
                           flex: 2,
                           child: TextField(
                             controller: _muatanJumlahCtrl,
+                            onChanged: (_) => setState(() {}),
                             keyboardType: const TextInputType.numberWithOptions(
                               decimal: true,
                             ),
@@ -1434,6 +1634,40 @@ class _RecordFormSheetState extends ConsumerState<_RecordFormSheet> {
                 ),
               ),
             ),
+            if (warning != null) ...[
+              const SizedBox(height: 12),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: context.colors.warning.withValues(alpha: 0.10),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(
+                    color: context.colors.warning.withValues(alpha: 0.4),
+                  ),
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(
+                      Icons.warning_amber_rounded,
+                      size: 18,
+                      color: context.colors.warning,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        warning,
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: context.colors.textPrimary,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
             const SizedBox(height: 20),
 
             SizedBox(
@@ -1453,6 +1687,134 @@ class _RecordFormSheetState extends ConsumerState<_RecordFormSheet> {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Satu pilihan pengiriman siap muat pada picker form.
+class _PengirimanOption extends StatelessWidget {
+  const _PengirimanOption({
+    required this.item,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final PengirimanSiapMuat item;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final mesin = item.mesin?.nama;
+    final tujuan = item.tujuanAlamat;
+    final subtitle = [
+      if (mesin != null && mesin.trim().isNotEmpty) mesin,
+      if (tujuan != null && tujuan.trim().isNotEmpty) tujuan,
+    ].join(' • ');
+
+    return Card(
+      margin: const EdgeInsets.only(bottom: 8),
+      color: selected ? context.colors.primary.withValues(alpha: 0.08) : null,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(12),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      item.produk?.nama ?? 'Pengiriman',
+                      style: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    if (subtitle.isNotEmpty) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        subtitle,
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: context.colors.textSecondary,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              if (selected)
+                Icon(
+                  Icons.check_circle,
+                  size: 18,
+                  color: context.colors.primary,
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Kartu ringkas pengiriman produksi terpilih (mesin, produk, selesai).
+class _PengirimanTerpilihCard extends StatelessWidget {
+  const _PengirimanTerpilihCard({required this.item});
+
+  final PengirimanSiapMuat item;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: context.colors.primary.withValues(alpha: 0.06),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: context.colors.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(
+                Icons.factory_outlined,
+                size: 16,
+                color: context.colors.primary,
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  item.mesin?.nama ?? '-',
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            item.produk?.nama ?? '-',
+            style: TextStyle(
+              fontSize: 13,
+              color: context.colors.textSecondary,
+            ),
+          ),
+          if (item.hasSelesaiProduksi) ...[
+            const SizedBox(height: 4),
+            Text(
+              'Selesai produksi: ${fmtTanggalWaktu(item.selesaiProduksiPada)}',
+              style: TextStyle(
+                fontSize: 12,
+                color: context.colors.textSecondary,
+              ),
+            ),
+          ],
+        ],
       ),
     );
   }

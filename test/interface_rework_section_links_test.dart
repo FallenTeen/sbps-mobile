@@ -117,7 +117,7 @@ void main() {
       testWidgets('dashboard activity keeps its single existing link in $state state', (
         tester,
       ) async {
-        await pumpDashboard(tester, state);
+        await _pumpDashboard(tester, state);
 
         expect(find.text('Lihat Keuangan'), findsOneWidget);
         expect(find.text('Lihat Notifikasi'), findsNothing);
@@ -127,7 +127,7 @@ void main() {
       testWidgets('logistik antrean has no unauthorized ritase link in $state state', (
         tester,
       ) async {
-        await pumpLogistik(tester, state);
+        await _pumpLogistik(tester, state);
 
         expect(find.text('Antrean Ritase'), findsOneWidget);
         expect(find.text('Lihat Ritase'), findsNothing);
@@ -137,7 +137,7 @@ void main() {
   });
 }
 
-Future<void> pumpDashboard(WidgetTester tester, _DataState state) async {
+Future<void> _pumpDashboard(WidgetTester tester, _DataState state) async {
   tester.view.physicalSize = const Size(390, 5000);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
@@ -186,7 +186,7 @@ Future<void> pumpDashboard(WidgetTester tester, _DataState state) async {
   await tester.pump();
 }
 
-Future<void> pumpLogistik(WidgetTester tester, _DataState state) async {
+Future<void> _pumpLogistik(WidgetTester tester, _DataState state) async {
   tester.view.physicalSize = const Size(390, 844);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);

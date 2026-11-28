@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/date_symbol_data_local.dart';
 
 import '../../core/formatters.dart';
-import '../../shared/theme/app_spacing.dart';
 import '../../shared/theme/app_theme.dart';
 import '../../shared/theme/breakpoints.dart';
 import '../../shared/utils/feedback_copy.dart';
@@ -14,6 +13,7 @@ import '../../shared/widgets/illustrated_empty_state.dart';
 import '../../shared/widgets/key_value_row.dart';
 import '../../shared/widgets/portal_switch_button.dart';
 import '../../shared/widgets/ritase_status_badges.dart';
+import '../../shared/widgets/ritase_status_timeline.dart';
 import '../../shared/widgets/section_header.dart';
 import '../../shared/widgets/skeleton_loader.dart';
 import '../../shared/widgets/status_pill.dart';
@@ -126,6 +126,14 @@ class _DetailRitaseScreenState extends ConsumerState<DetailRitaseScreen> {
                       child: Timeline(items: _timelineItems(ritase)),
                     ),
                   ),
+                const SectionHeader(title: 'Status Pengiriman'),
+                Card(
+                  margin: const EdgeInsets.symmetric(horizontal: 16),
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: RitaseStatusTimeline(ritase: ritase),
+                  ),
+                ),
               ],
             ),
           ),

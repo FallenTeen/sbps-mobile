@@ -16,10 +16,10 @@ import 'package:sbps_mobile/features/version/version_gate.dart';
 import 'package:sbps_mobile/shared/theme/app_theme.dart';
 
 class _JsonAdapter implements HttpClientAdapter {
-  _JsonAdapter(this.body, {this.statusCode = 200});
+  _JsonAdapter(this.body);
 
   final Map<String, dynamic> body;
-  final int statusCode;
+  final int statusCode = 200;
 
   String? path;
   String? method;
@@ -239,7 +239,7 @@ void main() {
     const tanggal = '2026-11-20';
     final hariIniSub = container.listen(
       ritaseHariIniProvider(tanggal),
-      (_, __) {},
+      (_, _) {},
     );
     addTearDown(hariIniSub.close);
 
@@ -298,14 +298,14 @@ void main() {
       );
       addTearDown(container.dispose);
 
-      final detailSub = container.listen(detailRitaseProvider(id), (_, __) {});
+      final detailSub = container.listen(detailRitaseProvider(id), (_, _) {});
       addTearDown(detailSub.close);
       final hariIniSub = container.listen(
         ritaseHariIniProvider(tanggal),
-        (_, __) {},
+        (_, _) {},
       );
       addTearDown(hariIniSub.close);
-      final riwayatSub = container.listen(ritaseRiwayatProvider, (_, __) {});
+      final riwayatSub = container.listen(ritaseRiwayatProvider, (_, _) {});
       addTearDown(riwayatSub.close);
 
       await tester.pumpWidget(

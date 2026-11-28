@@ -10,11 +10,10 @@ import 'package:sbps_mobile/features/armada/armada_repository.dart';
 import 'package:sbps_mobile/features/armada/detail_ritase_screen.dart';
 import 'package:sbps_mobile/features/armada/models/armada.dart';
 import 'package:sbps_mobile/features/version/version_gate.dart';
-import 'package:sbps_mobile/shared/theme/app_colors.dart';
-import 'package:sbps_mobile/shared/theme/app_spacing.dart';
 import 'package:sbps_mobile/shared/theme/app_theme.dart';
 import 'package:sbps_mobile/shared/theme/breakpoints.dart';
 import 'package:sbps_mobile/shared/widgets/ritase_status_badges.dart';
+import 'package:sbps_mobile/shared/widgets/ritase_status_timeline.dart';
 import 'package:sbps_mobile/shared/widgets/status_pill.dart';
 import 'package:sbps_mobile/shared/widgets/sticky_action_bar.dart';
 import 'package:sbps_mobile/shared/widgets/timeline.dart';
@@ -43,7 +42,6 @@ class _FakeRitaseRepository extends ArmadaRepository {
   _FakeRitaseRepository({
     required this.bisaSelesaikan,
     required this.selesai,
-    this.selesaiError,
   }) : super(
          api: ApiClient(dio: Dio()),
          outbox: OutboxRepository(),
@@ -56,7 +54,7 @@ class _FakeRitaseRepository extends ArmadaRepository {
 
   bool bisaSelesaikan;
   bool selesai;
-  final String? selesaiError;
+  final String? selesaiError = null;
   final List<String> detailIds = [];
   final List<String> selesaiIds = [];
 
@@ -121,6 +119,9 @@ Finder _boundedContent() => find.ancestor(
             AppBreakpoints.maxContentWidth - (AppSpacing.md * 2),
   ),
 );
+
+Finder _badgeText(String label) =>
+    find.descendant(of: find.byType(StatusPill), matching: find.text(label));
 
 void main() {
   test('mapping state timeline ritase', () {
@@ -213,7 +214,7 @@ void main() {
 
     expect(find.text('Selesaikan Ritase'), findsOneWidget);
     expect(find.byType(StickyActionBar), findsOneWidget);
-    expect(find.text('Selesai'), findsNothing);
+    expect(_badgeText('Selesai'), findsNothing);
   });
 
   testWidgets('detail menyembunyikan aksi saat bisaSelesaikan false', (
@@ -226,9 +227,37 @@ void main() {
 
     expect(find.text('Selesaikan Ritase'), findsNothing);
     expect(find.byType(StickyActionBar), findsNothing);
-    expect(find.text('Selesai'), findsOneWidget);
+    expect(_badgeText('Selesai'), findsOneWidget);
     expect(find.text('Disetujui'), findsOneWidget);
     expect(find.text('Terverifikasi'), findsOneWidget);
+  });
+
+  testWidgets('detail merender timeline status tanpa tombol aksi baru', (
+    tester,
+  ) async {
+    final repo = _FakeRitaseRepository(bisaSelesaikan: false, selesai: true);
+
+    await tester.pumpWidget(_detailApp(repo));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(RitaseStatusTimeline), findsOneWidget);
+    expect(find.text('Muatan dicatat'), findsOneWidget);
+    expect(find.text('Selesai diproduksi'), findsNothing);
+    expect(find.text('Timbang & Verifikasi Logistik'), findsOneWidget);
+    expect(find.text('Verifikasi Security'), findsOneWidget);
+    expect(find.byType(StickyActionBar), findsNothing);
+    expect(find.byType(FilledButton), findsNothing);
+    expect(find.byType(ElevatedButton), findsNothing);
+
+    final callbacks = tester
+        .widgetList<InkWell>(
+          find.descendant(
+            of: find.byType(RitaseStatusTimeline),
+            matching: find.byType(InkWell),
+          ),
+        )
+        .where((widget) => widget.onTap != null);
+    expect(callbacks, isEmpty);
   });
 
   for (final size in _viewSizes) {

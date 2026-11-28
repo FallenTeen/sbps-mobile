@@ -55,6 +55,8 @@ class RitaseRecord {
     this.muatanJenis,
     this.muatanJumlah,
     this.muatanSatuan = 'ton',
+    this.sumberMuatan,
+    this.pengirimanId,
     this.status = RitaseRecordStatus.draft,
     this.errorMessage,
     this.clientUuid = '',
@@ -85,6 +87,11 @@ class RitaseRecord {
   final double? muatanJumlah;
   final String? muatanSatuan;
 
+  /// Linkage produksi (Task 7) dari backend Task 2 & 4. Raw nullable; UI
+  /// menampilkan null/`manual` sebagai Manual (diputuskan di Task 8).
+  final String? sumberMuatan;
+  final String? pengirimanId;
+
   final DateTime createdAt;
 
   RitaseRecordStatus status;
@@ -103,7 +110,9 @@ class RitaseRecord {
   /// (business rule tidak diubah).
   String get satuanVolume => switch (satuan) {
     'ton' => 'tonase',
+    'm3' => 'm3',
     'm³' => 'm3',
+    'rit' => 'ritase',
     _ => 'ritase',
   };
 
@@ -126,9 +135,13 @@ class RitaseRecord {
       if (muatanJumlah != null) ...{
         'jumlah_volume': muatanJumlah,
         'muatan_jumlah': muatanJumlah,
+        if (muatanSatuan != null && muatanSatuan!.trim().isNotEmpty)
+          'muatan_satuan': muatanSatuan!.trim(),
       },
-      if (muatanSatuan != null && muatanSatuan!.trim().isNotEmpty)
-        'muatan_satuan': muatanSatuan!.trim(),
+      if (sumberMuatan != null && sumberMuatan!.trim().isNotEmpty)
+        'sumber_muatan': sumberMuatan!.trim(),
+      if (pengirimanId != null && pengirimanId!.trim().isNotEmpty)
+        'pengiriman_id': pengirimanId!.trim(),
     };
   }
 
@@ -139,6 +152,8 @@ class RitaseRecord {
     String? muatanJenis,
     double? muatanJumlah,
     String? muatanSatuan,
+    String? sumberMuatan,
+    String? pengirimanId,
   }) => RitaseRecord(
     id: id,
     index: index,
@@ -154,6 +169,8 @@ class RitaseRecord {
     muatanJenis: muatanJenis ?? this.muatanJenis,
     muatanJumlah: muatanJumlah ?? this.muatanJumlah,
     muatanSatuan: muatanSatuan ?? this.muatanSatuan,
+    sumberMuatan: sumberMuatan ?? this.sumberMuatan,
+    pengirimanId: pengirimanId ?? this.pengirimanId,
     createdAt: createdAt,
     status: status ?? this.status,
     errorMessage: clearError ? null : (errorMessage ?? this.errorMessage),
@@ -176,6 +193,8 @@ class RitaseRecord {
     'muatan_jenis': muatanJenis,
     'muatan_jumlah': muatanJumlah,
     'muatan_satuan': muatanSatuan,
+    'sumber_muatan': sumberMuatan,
+    'pengiriman_id': pengirimanId,
     'created_at': createdAt.toIso8601String(),
     'status': status.name,
     'error_message': errorMessage,
@@ -198,6 +217,8 @@ class RitaseRecord {
     muatanJenis: json['muatan_jenis']?.toString() ?? json['material']?.toString(),
     muatanJumlah: parseNum(json['muatan_jumlah']) ?? parseNum(json['jumlah_volume']),
     muatanSatuan: json['muatan_satuan']?.toString() ?? 'ton',
+    sumberMuatan: json['sumber_muatan']?.toString(),
+    pengirimanId: json['pengiriman_id']?.toString(),
     createdAt: DateTime.tryParse(json['created_at']?.toString() ?? '') ??
         DateTime.now(),
     status: RitaseRecordStatus.values.firstWhere(

@@ -12,10 +12,10 @@ import 'package:sbps_mobile/features/armada/armada_repository.dart';
 import 'package:sbps_mobile/features/armada/models/armada.dart';
 
 class _JsonAdapter implements HttpClientAdapter {
-  _JsonAdapter(this.body, {this.statusCode = 200});
+  _JsonAdapter(this.body);
 
   final Map<String, dynamic> body;
-  final int statusCode;
+  final int statusCode = 200;
 
   String? path;
   Map<String, dynamic>? query;
@@ -140,6 +140,53 @@ void main() {
     expect(item.timeline.single.details.single.value, '15,5');
   });
 
+  test('getRitaseDetail memetakan lima kunci linkage produksi', () async {
+    final adapter = _JsonAdapter({
+      'status': 'success',
+      'message': 'ok',
+      'data': {
+        'ritase': {
+          'id': 'ritase-prod',
+          'jumlah_rit': 1,
+          'sumber_muatan': 'produksi',
+          'pengiriman_id': 'kirim-9',
+          'selesai_produksi_pada': '2026-11-20T03:00:00.000Z',
+          'nama_mesin': 'Excavator A',
+          'nama_produk': 'Split 1-2',
+          'satuan_volume': 'm³',
+        },
+        'timeline': [],
+      },
+    });
+
+    final item = await _repoWith(adapter).getRitaseDetail('ritase-prod');
+
+    expect(item.sumberMuatan, 'produksi');
+    expect(item.pengirimanId, 'kirim-9');
+    expect(item.selesaiProduksiPada, '2026-11-20T03:00:00.000Z');
+    expect(item.namaMesin, 'Excavator A');
+    expect(item.namaProduk, 'Split 1-2');
+  });
+
+  test('getRitaseDetail legacy: kunci linkage produksi null', () async {
+    final adapter = _JsonAdapter({
+      'status': 'success',
+      'message': 'ok',
+      'data': {
+        'ritase': {'id': 'ritase-legacy', 'jumlah_rit': 1, 'status': 'draft'},
+        'timeline': [],
+      },
+    });
+
+    final item = await _repoWith(adapter).getRitaseDetail('ritase-legacy');
+
+    expect(item.sumberMuatan, isNull);
+    expect(item.pengirimanId, isNull);
+    expect(item.selesaiProduksiPada, isNull);
+    expect(item.namaMesin, isNull);
+    expect(item.namaProduk, isNull);
+  });
+
   test('getRitaseDetail envelope error dengan data null melempar ApiException',
       () async {
     final adapter = _JsonAdapter({
@@ -246,5 +293,45 @@ void main() {
 
     expect(page, same(expected));
     expect(repo.tanggalArgs, ['2026-11-20']);
+  });
+
+  group('ArmadaSaya kapasitas', () {
+    test('memetakan kapasitas_nilai & menormalkan satuan m³ ke m3', () {
+      final armada = ArmadaSaya.fromJson({
+        'id': 'armada-1',
+        'plat_nomor': 'B 1 ABC',
+        'kapasitas': '8.5 ton',
+        'kapasitas_nilai': '8.5',
+        'kapasitas_satuan': 'm³',
+      });
+
+      expect(armada.kapasitasNilai, 8.5);
+      expect(armada.kapasitasSatuan, 'm3');
+      expect(armada.kapasitas, '8.5 ton');
+    });
+
+    test('satuan ton dipertahankan, unknown/kosong tetap null', () {
+      final ton = ArmadaSaya.fromJson({
+        'id': 'a',
+        'plat_nomor': 'B',
+        'kapasitas_satuan': 'ton',
+      });
+      expect(ton.kapasitasSatuan, 'ton');
+
+      final unknown = ArmadaSaya.fromJson({
+        'id': 'a',
+        'plat_nomor': 'B',
+        'kapasitas_satuan': 'liter',
+      });
+      expect(unknown.kapasitasSatuan, isNull);
+
+      final kosong = ArmadaSaya.fromJson({
+        'id': 'a',
+        'plat_nomor': 'B',
+        'kapasitas_satuan': '',
+      });
+      expect(kosong.kapasitasSatuan, isNull);
+      expect(kosong.kapasitasNilai, isNull);
+    });
   });
 }

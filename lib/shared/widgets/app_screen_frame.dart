@@ -52,7 +52,7 @@ class AppScreenFrame extends StatelessWidget {
     return Column(
       children: [
         SizedBox(height: headerHeight, child: appBar),
-        if (search != null) search!,
+        ?search,
         Expanded(
           child: ResponsiveCenter(
             maxWidth: maxWidth,

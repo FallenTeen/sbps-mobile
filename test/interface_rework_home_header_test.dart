@@ -49,14 +49,14 @@ Future<GoRouter> pumpHeaderScreen(
   final router = GoRouter(
     initialLocation: '/dashboard',
     routes: [
-      GoRoute(path: '/', builder: (_, __) => const SizedBox.shrink()),
+      GoRoute(path: '/', builder: (_, _) => const SizedBox.shrink()),
       GoRoute(
         path: '/dashboard',
-        builder: (_, __) => screen,
+        builder: (_, _) => screen,
         routes: [
           GoRoute(
             path: 'keuangan',
-            builder: (_, __) => const _KeuanganStub(),
+            builder: (_, _) => const _KeuanganStub(),
           ),
         ],
       ),

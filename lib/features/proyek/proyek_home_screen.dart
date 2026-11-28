@@ -4,7 +4,6 @@ import 'package:go_router/go_router.dart';
 
 import '../../shared/theme/app_theme.dart';
 import '../../shared/theme/breakpoints.dart';
-import '../../shared/theme/touch_targets.dart';
 import '../../shared/widgets/adaptive_grid.dart';
 import '../../shared/widgets/app_empty_state.dart';
 import '../../shared/widgets/app_screen_frame.dart';

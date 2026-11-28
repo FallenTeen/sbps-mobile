@@ -100,7 +100,7 @@ class ArmadaRepository {
       query: {
         'page': page,
         'per_page': perPage,
-        if (tanggal != null) 'tanggal': tanggal,
+        'tanggal': ?tanggal,
       },
       parse: RitasePage.fromRaw,
     );
@@ -394,6 +394,9 @@ class ArmadaRepository {
     String? catatan,
     String? muatanJenis,
     double? muatanJumlah,
+    String? muatanSatuan,
+    String? sumberMuatan,
+    String? pengirimanId,
     String? clientUuid,
     String? idempotencyKey,
   }) async {
@@ -415,6 +418,14 @@ class ArmadaRepository {
         if (muatanJenis != null && muatanJenis.trim().isNotEmpty)
           'material': muatanJenis.trim(),
         'jumlah_volume': ?muatanJumlah,
+        if (muatanJumlah != null &&
+            muatanSatuan != null &&
+            muatanSatuan.trim().isNotEmpty)
+          'muatan_satuan': muatanSatuan.trim(),
+        if (sumberMuatan != null && sumberMuatan.trim().isNotEmpty)
+          'sumber_muatan': sumberMuatan.trim(),
+        if (pengirimanId != null && pengirimanId.trim().isNotEmpty)
+          'pengiriman_id': pengirimanId.trim(),
       },
       createdAt: DateTime.now(),
       idempotencyKey: idempotencyKey ?? _uuid.v4(),

@@ -6,6 +6,14 @@ library;
 
 import '../../../core/json_num.dart';
 
+/// Normalisasi satuan kapasitas dari wire (Task 7): `m³`/`m3` → `m3`,
+/// `ton` tetap `ton`, nilai unknown/kosong → null.
+String? _normalizeKapasitasSatuan(Object? raw) => switch (raw?.toString().trim()) {
+  'm³' || 'm3' => 'm3',
+  'ton' => 'ton',
+  _ => null,
+};
+
 /// Kendaraan yang saat ini dipegang driver (ArmadaDriver aktif).
 class ArmadaSaya {
   const ArmadaSaya({
@@ -17,6 +25,8 @@ class ArmadaSaya {
     this.modelTarif,
     this.tahun,
     this.kapasitas,
+    this.kapasitasNilai,
+    this.kapasitasSatuan,
     this.status,
     this.unitBisnis,
     this.titikId,
@@ -41,6 +51,14 @@ class ArmadaSaya {
   final String? modelTarif;
   final int? tahun;
   final String? kapasitas;
+
+  /// Kapasitas numerik terpisah (Task 7) - dari `kapasitas_nilai`.
+  final double? kapasitasNilai;
+
+  /// Satuan kapasitas ter-normalisasi (Task 7): `m3`, `ton`, atau null bila
+  /// wire memakai satuan lain/kosong. Field legacy [kapasitas] tidak diubah.
+  final String? kapasitasSatuan;
+
   final String? status;
   final String? unitBisnis;
   final String? titikId;
@@ -77,6 +95,8 @@ class ArmadaSaya {
       modelTarif: json['model_tarif']?.toString(),
       tahun: parseInt(json['tahun']),
       kapasitas: json['kapasitas']?.toString(),
+      kapasitasNilai: parseNum(json['kapasitas_nilai']),
+      kapasitasSatuan: _normalizeKapasitasSatuan(json['kapasitas_satuan']),
       status: json['status']?.toString(),
       unitBisnis: json['unit_bisnis']?.toString(),
       titikId: titik?['id']?.toString(),
@@ -165,6 +185,11 @@ class RitaseItem {
     this.beratKosongKg,
     this.beratIsiKg,
     this.beratNettoKg,
+    this.sumberMuatan,
+    this.pengirimanId,
+    this.selesaiProduksiPada,
+    this.namaMesin,
+    this.namaProduk,
     this.timeline = const [],
     this.selesai = false,
     this.selesaiPada,
@@ -201,6 +226,14 @@ class RitaseItem {
   final double? beratKosongKg;
   final double? beratIsiKg;
   final double? beratNettoKg;
+
+  // Linkage produksi (Task 7) - dari kunci backend Task 2 & 4. Raw nullable:
+  // UI menampilkan null/`manual` sebagai Manual (diputuskan di Task 8).
+  final String? sumberMuatan;
+  final String? pengirimanId;
+  final String? selesaiProduksiPada;
+  final String? namaMesin;
+  final String? namaProduk;
 
   /// Timeline status detail ritase (kosong untuk respons daftar biasa).
   final List<RitaseTimelineEntry> timeline;
@@ -289,6 +322,11 @@ class RitaseItem {
           parseNum(timbangMap?['berat_isi_kg']),
       beratNettoKg: parseNum(json['berat_netto_kg']) ??
           parseNum(timbangMap?['berat_netto_kg']),
+      sumberMuatan: json['sumber_muatan']?.toString(),
+      pengirimanId: json['pengiriman_id']?.toString(),
+      selesaiProduksiPada: json['selesai_produksi_pada']?.toString(),
+      namaMesin: json['nama_mesin']?.toString(),
+      namaProduk: json['nama_produk']?.toString(),
       timeline: [
         if (json['timeline'] is List)
           for (final t in json['timeline'] as List)

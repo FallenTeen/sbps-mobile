@@ -83,6 +83,19 @@ void main() {
       );
     });
 
+    test('satuanVolume: superscript m³ dinormalisasi ke m3', () {
+      expect(_rec(index: 11, armadaId: 'a', satuan: 'm³').satuanVolume, 'm3');
+      expect(_rec(index: 12, armadaId: 'a', satuan: 'm3').satuanVolume, 'm3');
+      expect(
+        _rec(index: 13, armadaId: 'a', satuan: 'ton').satuanVolume,
+        'tonase',
+      );
+      expect(
+        _rec(index: 14, armadaId: 'a', satuan: 'rit').satuanVolume,
+        'ritase',
+      );
+    });
+
     test('catatan kosong tidak dikirim sebagai payload kosong', () {
       final record = _rec(index: 6, armadaId: 'a', catatan: '   ');
       expect(record.toPayload().containsKey('catatan'), isFalse);
@@ -105,8 +118,77 @@ void main() {
       expect(payload['jumlah_volume'], 15.5);
 
       final without = _rec(index: 9, armadaId: 'a-9');
-      expect(without.toPayload().containsKey('material'), isFalse);
-      expect(without.toPayload().containsKey('jumlah_volume'), isFalse);
+      final withoutPayload = without.toPayload();
+      expect(withoutPayload.containsKey('material'), isFalse);
+      expect(withoutPayload.containsKey('jumlah_volume'), isFalse);
+      expect(withoutPayload.containsKey('muatan_jumlah'), isFalse);
+      expect(withoutPayload.containsKey('muatan_satuan'), isFalse);
+    });
+
+    test('toPayload menyertakan sumber_muatan & pengiriman_id saat diisi', () {
+      final record = RitaseRecord(
+        id: 'r-prod',
+        index: 20,
+        armadaId: 'a-prod',
+        jumlah: 2,
+        satuan: 'ton',
+        muatanJenis: 'Pasir',
+        muatanJumlah: 8.5,
+        muatanSatuan: 'ton',
+        sumberMuatan: 'produksi',
+        pengirimanId: 'kirim-123',
+        createdAt: DateTime(2026),
+      );
+
+      final payload = record.toPayload();
+
+      expect(payload['sumber_muatan'], 'produksi');
+      expect(payload['pengiriman_id'], 'kirim-123');
+      expect(payload['jumlah_volume'], 8.5);
+      expect(payload['muatan_jumlah'], 8.5);
+    });
+
+    test('toPayload legacy tanpa linkage tidak mengirim kedua kunci', () {
+      final payload = _rec(index: 21, armadaId: 'a-legacy').toPayload();
+
+      expect(payload.containsKey('sumber_muatan'), isFalse);
+      expect(payload.containsKey('pengiriman_id'), isFalse);
+    });
+
+    test('serialize/deserialize menyimpan sumber_muatan & pengiriman_id', () {
+      final record = RitaseRecord(
+        id: 'r-link',
+        index: 22,
+        armadaId: 'a-link',
+        jumlah: 1,
+        satuan: 'ton',
+        sumberMuatan: 'produksi',
+        pengirimanId: 'kirim-22',
+        createdAt: DateTime(2026),
+      );
+
+      final restored = RitaseRecord.fromJson(record.toJson());
+
+      expect(restored.sumberMuatan, 'produksi');
+      expect(restored.pengirimanId, 'kirim-22');
+    });
+
+    test('copyWith mempertahankan linkage produksi', () {
+      final record = RitaseRecord(
+        id: 'r-cw',
+        index: 23,
+        armadaId: 'a-cw',
+        jumlah: 1,
+        satuan: 'ton',
+        sumberMuatan: 'produksi',
+        pengirimanId: 'kirim-23',
+        createdAt: DateTime(2026),
+      );
+
+      final copied = record.copyWith(errorMessage: 'x');
+
+      expect(copied.sumberMuatan, 'produksi');
+      expect(copied.pengirimanId, 'kirim-23');
     });
 
     test('serialize/deserialize siklus utuh (status & clientUuid)', () {

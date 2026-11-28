@@ -7,6 +7,8 @@ import 'armada_repository.dart';
 import 'checklist_draft_store.dart';
 import 'models/armada.dart';
 import 'models/helper.dart';
+import 'models/pengiriman_siap_muat.dart';
+import 'pengiriman_siap_muat_repository.dart';
 
 final armadaRepositoryProvider = Provider<ArmadaRepository>(
   (ref) => ArmadaRepository(
@@ -23,6 +25,22 @@ final armadaRepositoryProvider = Provider<ArmadaRepository>(
 final armadaSayaProvider = FutureProvider.autoDispose<List<ArmadaSaya>>((ref) {
   return ref.watch(armadaRepositoryProvider).getArmadaSaya();
 });
+
+// ---------------------------------------------------------------------------
+// Pengiriman siap muat (linkage produksi -> input ritase)
+// ---------------------------------------------------------------------------
+
+final pengirimanSiapMuatRepositoryProvider =
+    Provider<PengirimanSiapMuatRepository>(
+      (ref) => PengirimanSiapMuatRepository(api: ref.watch(apiClientProvider)),
+    );
+
+final pengirimanSiapMuatProvider =
+    FutureProvider.autoDispose<List<PengirimanSiapMuat>>((ref) {
+      return ref
+          .watch(pengirimanSiapMuatRepositoryProvider)
+          .getPengirimanSiapMuat();
+    });
 
 // ---------------------------------------------------------------------------
 // Checklist harian armada
